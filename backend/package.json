@@ -23,7 +23,7 @@
     "format:check": "prettier --check ."
   },
   "engines": {
-    "node": ">=20"
+    "node": "24.x"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
