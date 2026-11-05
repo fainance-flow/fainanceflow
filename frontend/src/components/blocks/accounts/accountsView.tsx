@@ -10,6 +10,7 @@ import {
   Lock,
   Eye,
   EyeOff,
+  ListOrdered,
 } from "lucide-react";
 import PageLayout from "@components/common/PageLayout";
 import Button from "@components/common/Button";
@@ -21,6 +22,7 @@ import Icon, { resolveIcon } from "@components/common/Icon";
 import AccountForm from "@components/blocks/forms/accountForm";
 import WalletEditForm from "@components/blocks/forms/walletEditForm";
 import TransferForm from "@components/blocks/forms/transferForm";
+import WalletTransactionsModal from "@components/blocks/accounts/walletTransactionsModal";
 import { useAccounts, useDeleteAccount } from "@hooks/useAccounts";
 import { verifyWalletPin } from "@/lib/finance-store/engine";
 import { formatPKR } from "@utils/currency";
@@ -107,6 +109,8 @@ const PinModal = ({
   );
 };
 
+type WalletAction = "view" | "edit" | "delete";
+
 // ── Main view ───────────────────────────────────────────────────
 const AccountsView = () => {
   const { data, isLoading, error } = useAccounts();
@@ -118,6 +122,7 @@ const AccountsView = () => {
   const [editing, setEditing] = useState<Wallet | null>(null);
   const [deleting, setDeleting] = useState<Wallet | null>(null);
   const [transferOpen, setTransferOpen] = useState<boolean>(false);
+  const [viewing, setViewing] = useState<Wallet | null>(null);
 
   // PIN unlock state — map of walletId → unlocked
   const [unlocked, setUnlocked] = useState<Record<string, boolean>>({});
@@ -125,20 +130,25 @@ const AccountsView = () => {
 
   const isUnlocked = (w: Wallet): boolean => !w.hasPin || !!unlocked[w.id];
 
-  const handleViewOrEdit = (w: Wallet, action: "edit" | "delete"): void => {
+  const runAction = (w: Wallet, action: WalletAction): void => {
+    if (action === "view") setViewing(w);
+    else if (action === "edit") setEditing(w);
+    else setDeleting(w);
+  };
+
+  const handleViewOrEdit = (w: Wallet, action: WalletAction): void => {
     if (!isUnlocked(w)) {
       setPinTarget(w);
       // store intent so after unlock we proceed
       setPendingAction({ wallet: w, action });
       return;
     }
-    if (action === "edit") setEditing(w);
-    else setDeleting(w);
+    runAction(w, action);
   };
 
   const [pendingAction, setPendingAction] = useState<{
     wallet: Wallet;
-    action: "edit" | "delete";
+    action: WalletAction;
   } | null>(null);
 
   const handlePinSuccess = (): void => {
@@ -148,8 +158,7 @@ const AccountsView = () => {
     if (pendingAction) {
       const { wallet, action } = pendingAction;
       setPendingAction(null);
-      if (action === "edit") setEditing(wallet);
-      else setDeleting(wallet);
+      runAction(wallet, action);
     }
   };
 
@@ -318,6 +327,17 @@ const AccountsView = () => {
                     {formatPKR(a.balance, { showSymbol: false })}
                   </p>
                 )}
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-5 w-full"
+                  onClick={() => handleViewOrEdit(a, "view")}
+                >
+                  <ListOrdered className="h-3.5 w-3.5" />
+                  View transactions
+                </Button>
               </article>
             );
           })}
@@ -387,6 +407,9 @@ const AccountsView = () => {
       >
         <TransferForm onDone={() => setTransferOpen(false)} />
       </Modal>
+
+      {/* Wallet transactions modal */}
+      <WalletTransactionsModal wallet={viewing} onClose={() => setViewing(null)} />
 
       {/* PIN unlock modal */}
       <Modal

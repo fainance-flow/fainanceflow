@@ -46,11 +46,12 @@ const Topbar = () => {
           <Button
             size="sm"
             variant="primary"
-            className="hidden md:inline-flex"
+            className="h-9 w-9 px-0 md:h-8 md:w-auto md:px-3"
+            aria-label="Quick add"
             onClick={() => setQuickAddOpen(true)}
           >
-            <Plus className="h-3.5 w-3.5" />
-            Quick add
+            <Plus className="h-4 w-4 md:h-3.5 md:w-3.5" />
+            <span className="hidden md:inline">Quick add</span>
           </Button>
         </Tooltip>
 
