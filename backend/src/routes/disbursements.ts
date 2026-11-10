@@ -1,9 +1,10 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
 import multer from "multer";
 import { z } from "zod";
-import { Prisma, Role, type Disbursement } from "@prisma/client";
+import { Prisma, Role, TransactionType, type Disbursement } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import { deleteReceipt, uploadReceipt } from "../lib/cloudinary";
+import { dashboardKey, safeDel } from "../lib/redis";
 import { asyncHandler } from "../utils/asyncHandler";
 import { requireAuth, requireRole, type AuthedRequest } from "../middleware/auth";
 import { HttpError, badRequest, notFound } from "../utils/httpError";
@@ -37,12 +38,28 @@ function acceptReceipt(req: Request, res: Response, next: NextFunction): void {
   });
 }
 
+const optionalWalletId = z
+  .string()
+  .trim()
+  .max(40)
+  .optional()
+  .transform((value) => (value === undefined ? undefined : value === "" ? null : value));
+
+const accountInclude = {
+  account: { select: { id: true, bankName: true, color: true } },
+} as const;
+
+type DisbursementRow = Disbursement & {
+  account: { id: string; bankName: string; color: string } | null;
+};
+
 const createSchema = z.object({
   payeeName: z.string().trim().min(1).max(120),
   amount: z.coerce.number().positive().max(1_000_000_000),
   description: z.string().trim().min(1).max(500),
   project: z.string().trim().max(80).optional().default(""),
   paidAt: z.string().trim().optional(),
+  bankAccountId: optionalWalletId,
 });
 
 const optionalAmount = z.preprocess(
@@ -60,6 +77,7 @@ const updateSchema = z.object({
     .trim()
     .optional()
     .transform((value) => (value ? value : undefined)),
+  bankAccountId: optionalWalletId,
 });
 
 const querySchema = z.object({
@@ -83,7 +101,7 @@ function parsePaidAt(value: string | undefined): Date {
   return date;
 }
 
-function serialize(row: Disbursement) {
+function serialize(row: DisbursementRow) {
   return {
     id: row.id,
     payeeName: row.payeeName,
@@ -92,9 +110,73 @@ function serialize(row: Disbursement) {
     project: row.project,
     paidAt: row.paidAt.toISOString(),
     receiptUrl: row.receiptUrl,
+    bankAccountId: row.bankAccountId,
+    walletName: row.account?.bankName ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
+}
+
+type ExpenseCopy = {
+  payeeName: string;
+  description: string;
+  project: string;
+  amount: Prisma.Decimal;
+  paidAt: Date;
+};
+
+async function clearLinkedExpense(
+  db: Prisma.TransactionClient,
+  userId: string,
+  previous: { bankAccountId: string | null; transactionId: string | null; amount: Prisma.Decimal }
+): Promise<void> {
+  if (!previous.transactionId) return;
+  if (previous.bankAccountId) {
+    const account = await db.bankAccount.findFirst({
+      where: { id: previous.bankAccountId, userId },
+      select: { id: true },
+    });
+    if (account) {
+      await db.bankAccount.update({
+        where: { id: account.id },
+        data: { balance: { increment: previous.amount } },
+      });
+    }
+  }
+  await db.transaction.deleteMany({ where: { id: previous.transactionId, userId } });
+}
+
+async function applyExpense(
+  db: Prisma.TransactionClient,
+  userId: string,
+  bankAccountId: string,
+  copy: ExpenseCopy
+): Promise<string> {
+  const account = await db.bankAccount.findFirst({
+    where: { id: bankAccountId, userId },
+    select: { id: true },
+  });
+  if (!account) throw notFound("Wallet not found");
+
+  const category = (copy.project.trim() || "Payment").slice(0, 60);
+  const description = `Paid ${copy.payeeName}: ${copy.description}`.slice(0, 280);
+  const tx = await db.transaction.create({
+    data: {
+      userId,
+      bankAccountId: account.id,
+      type: TransactionType.expense,
+      amount: copy.amount,
+      category,
+      description,
+      date: copy.paidAt,
+      tags: ["sent-payment"],
+    },
+  });
+  await db.bankAccount.update({
+    where: { id: account.id },
+    data: { balance: { decrement: copy.amount } },
+  });
+  return tx.id;
 }
 
 async function findOwned(userId: string, id: string): Promise<Disbursement> {
@@ -128,6 +210,7 @@ router.get(
         where,
         orderBy: [{ paidAt: "desc" }, { createdAt: "desc" }],
         take: 500,
+        include: accountInclude,
       }),
       prisma.disbursement.count({ where }),
       prisma.disbursement.aggregate({ where, _sum: { amount: true } }),
@@ -164,18 +247,41 @@ router.post(
     }
 
     try {
-      const row = await prisma.disbursement.create({
-        data: {
-          userId,
+      const amount = new Prisma.Decimal(data.amount.toFixed(2));
+      const paidAt = parsePaidAt(data.paidAt);
+      const row = await prisma.$transaction(async (db) => {
+        const created = await db.disbursement.create({
+          data: {
+            userId,
+            payeeName: data.payeeName,
+            amount,
+            description: data.description,
+            project: data.project,
+            paidAt,
+            receiptUrl: uploaded.secureUrl,
+            receiptPublicId: uploaded.publicId,
+          },
+        });
+        if (!data.bankAccountId) {
+          return db.disbursement.findFirstOrThrow({
+            where: { id: created.id },
+            include: accountInclude,
+          });
+        }
+        const transactionId = await applyExpense(db, userId, data.bankAccountId, {
           payeeName: data.payeeName,
-          amount: new Prisma.Decimal(data.amount.toFixed(2)),
           description: data.description,
           project: data.project,
-          paidAt: parsePaidAt(data.paidAt),
-          receiptUrl: uploaded.secureUrl,
-          receiptPublicId: uploaded.publicId,
-        },
+          amount,
+          paidAt,
+        });
+        return db.disbursement.update({
+          where: { id: created.id },
+          data: { bankAccountId: data.bankAccountId, transactionId },
+          include: accountInclude,
+        });
       });
+      await safeDel(dashboardKey(userId));
       res.status(201).json({ disbursement: serialize(row) });
     } catch (err) {
       await deleteReceipt(uploaded.publicId).catch((cleanupErr) => {
@@ -198,12 +304,25 @@ router.patch(
     const data = updateSchema.parse(req.body);
     const file = receiptFile(req);
 
-    const patch: Prisma.DisbursementUpdateInput = {};
+    const patch: Prisma.DisbursementUncheckedUpdateInput = {};
     if (data.payeeName !== undefined) patch.payeeName = data.payeeName;
     if (data.amount !== undefined) patch.amount = new Prisma.Decimal(data.amount.toFixed(2));
     if (data.description !== undefined) patch.description = data.description;
     if (data.project !== undefined) patch.project = data.project;
     if (data.paidAt !== undefined) patch.paidAt = parsePaidAt(data.paidAt);
+
+    const nextWallet =
+      data.bankAccountId !== undefined ? data.bankAccountId : existing.bankAccountId;
+    const detailsTouched =
+      data.payeeName !== undefined ||
+      data.amount !== undefined ||
+      data.description !== undefined ||
+      data.project !== undefined ||
+      data.paidAt !== undefined;
+    const walletTouched =
+      data.bankAccountId !== undefined && data.bankAccountId !== existing.bankAccountId;
+    const shouldSync =
+      walletTouched || Boolean(detailsTouched && (existing.transactionId || nextWallet));
 
     let uploaded: { secureUrl: string; publicId: string } | null = null;
     if (file) {
@@ -221,13 +340,38 @@ router.patch(
       patch.receiptPublicId = uploaded.publicId;
     }
 
-    if (Object.keys(patch).length === 0) throw badRequest("Nothing to update");
+    if (Object.keys(patch).length === 0 && !shouldSync) throw badRequest("Nothing to update");
 
     try {
-      const row = await prisma.disbursement.update({
-        where: { id: existing.id },
-        data: patch,
+      const nextAmount =
+        data.amount !== undefined ? new Prisma.Decimal(data.amount.toFixed(2)) : existing.amount;
+      const nextPaidAt = data.paidAt !== undefined ? parsePaidAt(data.paidAt) : existing.paidAt;
+      const row = await prisma.$transaction(async (db) => {
+        let transactionId = existing.transactionId;
+        let bankAccountId = existing.bankAccountId;
+        if (shouldSync) {
+          await clearLinkedExpense(db, userId, existing);
+          if (nextWallet) {
+            transactionId = await applyExpense(db, userId, nextWallet, {
+              payeeName: data.payeeName ?? existing.payeeName,
+              description: data.description ?? existing.description,
+              project: data.project ?? existing.project,
+              amount: nextAmount,
+              paidAt: nextPaidAt,
+            });
+            bankAccountId = nextWallet;
+          } else {
+            transactionId = null;
+            bankAccountId = null;
+          }
+        }
+        return db.disbursement.update({
+          where: { id: existing.id },
+          data: { ...patch, bankAccountId, transactionId },
+          include: accountInclude,
+        });
       });
+      await safeDel(dashboardKey(userId));
       if (uploaded) {
         await deleteReceipt(existing.receiptPublicId).catch((cleanupErr) => {
           console.error("[disbursements] failed to delete replaced screenshot", cleanupErr);
@@ -253,7 +397,11 @@ router.delete(
     if (!id) throw badRequest("Missing id");
 
     const existing = await findOwned(userId, id);
-    await prisma.disbursement.delete({ where: { id: existing.id } });
+    await prisma.$transaction(async (db) => {
+      await clearLinkedExpense(db, userId, existing);
+      await db.disbursement.delete({ where: { id: existing.id } });
+    });
+    await safeDel(dashboardKey(userId));
     await deleteReceipt(existing.receiptPublicId).catch((err) => {
       console.error("[disbursements] failed to delete Cloudinary screenshot", err);
     });

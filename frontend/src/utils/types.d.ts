@@ -157,6 +157,8 @@ export type Disbursement = {
   project: string;
   paidAt: string;
   receiptUrl: string;
+  bankAccountId: string | null;
+  walletName: string | null;
   createdAt: string;
   updatedAt: string;
 };

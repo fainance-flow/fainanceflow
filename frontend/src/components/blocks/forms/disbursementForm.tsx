@@ -5,7 +5,9 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import Input from "@components/common/Input";
+import Select from "@components/common/Select";
 import Button from "@components/common/Button";
+import { useAccounts } from "@hooks/useAccounts";
 import { useCreateDisbursement, useUpdateDisbursement } from "@hooks/useDisbursements";
 import { disbursementSchema, type DisbursementFormValues } from "@schemas/disbursement";
 import type { Disbursement } from "@utils/types";
@@ -41,6 +43,7 @@ function apiMessage(err: unknown, fallback: string): string {
 const DisbursementForm = ({ onDone, payment }: Props) => {
   const create = useCreateDisbursement();
   const update = useUpdateDisbursement();
+  const { data: wallets } = useAccounts();
   const isEdit = Boolean(payment);
   const pending = isEdit ? update.isPending : create.isPending;
 
@@ -60,6 +63,7 @@ const DisbursementForm = ({ onDone, payment }: Props) => {
       description: payment?.description ?? "",
       project: payment?.project ?? "",
       paidAt: payment ? toDateInput(payment.paidAt) : todayInputValue(),
+      bankAccountId: payment?.bankAccountId ?? "",
     },
   });
 
@@ -99,6 +103,7 @@ const DisbursementForm = ({ onDone, payment }: Props) => {
       description: values.description,
       project: values.project ?? "",
       paidAt: values.paidAt,
+      bankAccountId: values.bankAccountId ?? "",
     };
     try {
       if (isEdit && payment) {
@@ -138,6 +143,22 @@ const DisbursementForm = ({ onDone, payment }: Props) => {
           {...register("amount")}
         />
         <Input label="Date" type="date" error={errors.paidAt?.message} {...register("paidAt")} />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Select
+          label="Wallet"
+          options={[
+            {
+              value: "",
+              label: isEdit && !payment?.bankAccountId ? "Add a wallet" : "No wallet yet",
+            },
+            ...(wallets ?? []).map((wallet) => ({ value: wallet.id, label: wallet.name })),
+          ]}
+          {...register("bankAccountId")}
+        />
+        <p className="font-mono text-[10px] tracking-wide text-muted">
+          Optional. The amount is taken from this wallet as an expense.
+        </p>
       </div>
       <Input
         label="Project"

@@ -9,5 +9,5 @@ This app has real users on the production database. Their accounts, balances, tr
 
 - Do not reset, reseed, or run destructive Prisma commands against the production database.
 - Do not change existing user data unless the owner explicitly asks for that specific user.
-- Sent Payments (disbursements) is an admin-only ledger. It must not change wallet balances or appear for regular users.
+- Sent Payments stays admin-only. Choosing a wallet posts an expense on that admin-owned wallet only. Never change another user's wallet, balance, or transactions. Payments with no wallet stay ledger-only until a wallet is added.
 - Only the owner should have the admin role. Do not promote anyone else. New signups stay `user`.

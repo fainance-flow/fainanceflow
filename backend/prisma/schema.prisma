@@ -59,8 +59,9 @@ model BankAccount {
   icon        String      @default("wallet")
   createdAt   DateTime    @default(now())
 
-  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  transactions Transaction[]
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions  Transaction[]
+  disbursements Disbursement[]
 
   @@index([userId])
 }
@@ -77,8 +78,9 @@ model Transaction {
   tags          String[]        @default([])
   createdAt     DateTime        @default(now())
 
-  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  account BankAccount @relation(fields: [bankAccountId], references: [id], onDelete: Cascade)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account      BankAccount   @relation(fields: [bankAccountId], references: [id], onDelete: Cascade)
+  disbursement Disbursement?
 
   @@index([userId, date])
   @@index([userId, category])
@@ -129,7 +131,7 @@ model GoalContribution {
 }
 
 // Admin-only outgoing payment with a Cloudinary receipt.
-// Kept off BankAccount so it does not change wallet balances.
+// Wallet is optional. When set, the amount is an expense on that admin-owned wallet only.
 model Disbursement {
   id              String   @id @default(cuid())
   userId          String
@@ -140,11 +142,16 @@ model Disbursement {
   paidAt          DateTime
   receiptUrl      String
   receiptPublicId String
+  bankAccountId   String?
+  transactionId   String?  @unique
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account     BankAccount? @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
+  transaction Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
 
   @@index([userId, paidAt])
   @@index([userId, project])
+  @@index([bankAccountId])
 }

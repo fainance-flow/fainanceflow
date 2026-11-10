@@ -91,7 +91,7 @@ const DisbursementsView = () => {
           Sent <em className="italic text-gold">payments</em>
         </>
       }
-      subtitle="Who you paid, how much, why, and the screenshot. Wallet balances stay untouched."
+      subtitle="Who you paid, which wallet it came from, and the screenshot."
       actions={
         <Button variant="gold" onClick={() => setCreateOpen(true)}>
           <Plus className="h-4 w-4" />
@@ -221,6 +221,17 @@ const DisbursementsView = () => {
                 </div>
               </div>
               <p className="font-display text-3xl tabular mt-4">{formatPKR(row.amount)}</p>
+              {row.walletName ? (
+                <p className="mt-2 text-sm text-muted">From {row.walletName}</p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setEditPayment(row)}
+                  className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline cursor-pointer"
+                >
+                  Add wallet
+                </button>
+              )}
               <p className="text-sm text-muted mt-2 line-clamp-3">{row.description}</p>
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                 {row.project ? <Badge tone="gold">{row.project}</Badge> : <span />}

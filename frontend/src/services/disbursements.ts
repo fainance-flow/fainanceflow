@@ -7,6 +7,7 @@ export type DisbursementPayload = {
   description: string;
   project?: string;
   paidAt: string;
+  bankAccountId?: string;
 };
 
 export type DisbursementList = {
@@ -22,6 +23,7 @@ function buildForm(payload: DisbursementPayload, file?: File | null): FormData {
   body.append("description", payload.description);
   body.append("project", payload.project ?? "");
   body.append("paidAt", payload.paidAt);
+  body.append("bankAccountId", payload.bankAccountId ?? "");
   if (file) body.append("receipt", file);
   return body;
 }
