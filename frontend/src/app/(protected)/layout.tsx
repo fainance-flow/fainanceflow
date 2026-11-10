@@ -9,12 +9,14 @@ import {
   ShoppingCart,
   PieChart,
   BarChart3,
+  Banknote,
 } from "lucide-react";
 import Menubar from "@components/layout/Menubar";
 import Topbar from "@components/layout/Topbar";
 import FinanceCloudMigration from "@components/providers/FinanceCloudMigration";
 import OfflineSyncManager from "@components/providers/OfflineSyncManager";
 import { useRequireAuth } from "@hooks/useAuth";
+import { useAppSelector } from "@hooks/useTypedRedux";
 
 const MOBILE_NAV = [
   { href: "/dashboard", label: "Home", icon: LayoutDashboard },
@@ -32,6 +34,11 @@ type Props = {
 const ProtectedLayout = ({ children }: Props) => {
   const status = useRequireAuth();
   const pathname = usePathname();
+  const user = useAppSelector((s) => s.auth.user);
+  const mobileNav =
+    user?.role === "admin"
+      ? [...MOBILE_NAV, { href: "/disbursements", label: "Sent", icon: Banknote }]
+      : MOBILE_NAV;
 
   if (status === "idle" || status === "authenticating") {
     return (
@@ -71,7 +78,7 @@ const ProtectedLayout = ({ children }: Props) => {
       {/* Mobile bottom navigation */}
       <nav className="fixed bottom-0 left-0 right-0 z-50 md:hidden border-t border-line bg-canvas/90 backdrop-blur-xl">
         <div className="flex items-center">
-          {MOBILE_NAV.map(({ href, label, icon: Icon }) => {
+          {mobileNav.map(({ href, label, icon: Icon }) => {
             const active = pathname === href || pathname.startsWith(`${href}/`);
             return (
               <Link

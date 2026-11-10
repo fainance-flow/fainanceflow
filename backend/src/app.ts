@@ -11,6 +11,7 @@ import budgetRoutes from "./routes/budgets";
 import goalRoutes from "./routes/goals";
 import dashboardRoutes from "./routes/dashboard";
 import adminRoutes from "./routes/admin";
+import disbursementRoutes from "./routes/disbursements";
 import { errorHandler } from "./middleware/errorHandler";
 
 export function createApp() {
@@ -47,6 +48,7 @@ export function createApp() {
   app.use("/api/budgets", budgetRoutes);
   app.use("/api/goals", goalRoutes);
   app.use("/api/dashboard", dashboardRoutes);
+  app.use("/api/admin/disbursements", disbursementRoutes);
   app.use("/api/admin", adminRoutes);
 
   app.use((_req, res) => {

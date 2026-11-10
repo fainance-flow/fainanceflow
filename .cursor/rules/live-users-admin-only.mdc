@@ -1,0 +1,13 @@
+---
+description: Live FinanceFlow users must stay untouched; only the owner is admin
+alwaysApply: true
+---
+
+# Live users and admin
+
+This app has real users on the production database. Their accounts, balances, transactions, budgets, and goals must keep working exactly as they do now.
+
+- Do not reset, reseed, or run destructive Prisma commands against the production database.
+- Do not change existing user data unless the owner explicitly asks for that specific user.
+- Sent Payments (disbursements) is an admin-only ledger. It must not change wallet balances or appear for regular users.
+- Only the owner should have the admin role. Do not promote anyone else. New signups stay `user`.

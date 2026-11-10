@@ -42,10 +42,11 @@ model User {
   role         Role     @default(user)
   createdAt    DateTime @default(now())
 
-  accounts     BankAccount[]
-  transactions Transaction[]
-  budgets      Budget[]
-  goals        Goal[]
+  accounts       BankAccount[]
+  transactions   Transaction[]
+  budgets        Budget[]
+  goals          Goal[]
+  disbursements  Disbursement[]
 }
 
 model BankAccount {
@@ -125,4 +126,25 @@ model GoalContribution {
   goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
 
   @@index([goalId])
+}
+
+// Admin-only outgoing payment with a Cloudinary receipt.
+// Kept off BankAccount so it does not change wallet balances.
+model Disbursement {
+  id              String   @id @default(cuid())
+  userId          String
+  payeeName       String
+  amount          Decimal  @db.Decimal(14, 2)
+  description     String
+  project         String   @default("")
+  paidAt          DateTime
+  receiptUrl      String
+  receiptPublicId String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, paidAt])
+  @@index([userId, project])
 }

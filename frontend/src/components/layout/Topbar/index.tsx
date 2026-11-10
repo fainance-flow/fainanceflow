@@ -20,6 +20,7 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   "/loans": { title: "Loans", subtitle: "Debt tracker" },
   "/reports": { title: "Reports", subtitle: "Analytics & exports" },
   "/settings": { title: "Settings", subtitle: "Preferences & profile" },
+  "/disbursements": { title: "Payments", subtitle: "Money sent" },
 };
 
 const Topbar = () => {

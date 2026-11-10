@@ -147,3 +147,16 @@ export type Goal = {
   status: GoalStatus;
   contributions?: GoalContributionRecord[];
 };
+
+/** Admin-only outgoing payment with a receipt screenshot. */
+export type Disbursement = {
+  id: string;
+  payeeName: string;
+  amount: string;
+  description: string;
+  project: string;
+  paidAt: string;
+  receiptUrl: string;
+  createdAt: string;
+  updatedAt: string;
+};

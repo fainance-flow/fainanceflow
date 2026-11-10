@@ -14,6 +14,7 @@ import {
   Landmark,
   Target,
   Settings,
+  Banknote,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAppSelector } from "@hooks/useTypedRedux";
@@ -39,6 +40,10 @@ const PRIMARY: NavLink[] = [
 const Menubar = () => {
   const pathname = usePathname();
   const user = useAppSelector((s) => s.auth.user);
+  const links =
+    user?.role === "admin"
+      ? [...PRIMARY, { href: "/disbursements", label: "Payments", icon: Banknote }]
+      : PRIMARY;
   const initials = user?.name
     ? user.name
         .split(" ")
@@ -61,7 +66,7 @@ const Menubar = () => {
       {/* Workspace nav */}
       <p className="ff-menubar__section-label">Workspace</p>
       <nav className="flex flex-col gap-0.5">
-        {PRIMARY.map((link) => {
+        {links.map((link) => {
           const LinkIcon = link.icon;
           const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
           return (
@@ -95,7 +100,7 @@ const Menubar = () => {
           <div className="avatar">{initials}</div>
           <div className="info">
             <p className="name">{user?.name ?? "Local User"}</p>
-            <p className="role">Personal</p>
+            <p className="role">{user?.role === "admin" ? "Admin" : "Personal"}</p>
           </div>
           <Settings className="settings-icon" />
         </Link>

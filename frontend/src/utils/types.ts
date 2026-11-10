@@ -22,4 +22,5 @@ export type {
   GoalStatus,
   GoalContributionRecord,
   Goal,
+  Disbursement,
 } from "./types.d";

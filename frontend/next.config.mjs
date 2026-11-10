@@ -7,6 +7,9 @@ const nextConfig = {
   sassOptions: {
     includePaths: ["./src/assets/scss"],
   },
+  images: {
+    remotePatterns: [{ protocol: "https", hostname: "res.cloudinary.com" }],
+  },
   async headers() {
     return [
       {

@@ -28,4 +28,7 @@ export const queryKeys = {
     summary: ["dashboard", "summary"] as const,
     chart: ["dashboard", "chart"] as const,
   },
+  disbursements: {
+    all: ["disbursements"] as const,
+  },
 } as const;

@@ -193,7 +193,7 @@ const SettingsView = () => {
                 <span className="capitalize">{user?.role ?? "user"}</span>
                 {isAdmin && (
                   <span className="font-mono text-[10px] tracking-[0.14em] uppercase text-muted">
-                    · can manage users via /api/admin
+                    · users and sent payments
                   </span>
                 )}
               </span>
