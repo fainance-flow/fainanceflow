@@ -231,19 +231,18 @@ router.post(
     const userId = (req as AuthedRequest).userId;
     const data = createSchema.parse(req.body);
     const file = receiptFile(req);
-    if (!file) throw badRequest("Payment screenshot is required");
-
-    if (!process.env.CLOUDINARY_URL) {
-      throw new HttpError(503, "Cloudinary is not configured");
-    }
-
-    let uploaded: { secureUrl: string; publicId: string };
-    try {
-      const result = await uploadReceipt(file.buffer);
-      uploaded = { secureUrl: result.secure_url, publicId: result.public_id };
-    } catch (err) {
-      console.error("[disbursements] cloudinary upload failed", err);
-      throw new HttpError(502, "Couldn't upload the screenshot");
+    let uploaded: { secureUrl: string; publicId: string } | null = null;
+    if (file) {
+      if (!process.env.CLOUDINARY_URL) {
+        throw new HttpError(503, "Cloudinary is not configured");
+      }
+      try {
+        const result = await uploadReceipt(file.buffer);
+        uploaded = { secureUrl: result.secure_url, publicId: result.public_id };
+      } catch (err) {
+        console.error("[disbursements] cloudinary upload failed", err);
+        throw new HttpError(502, "Couldn't upload the screenshot");
+      }
     }
 
     try {
@@ -258,8 +257,9 @@ router.post(
             description: data.description,
             project: data.project,
             paidAt,
-            receiptUrl: uploaded.secureUrl,
-            receiptPublicId: uploaded.publicId,
+            // Empty string means no screenshot was attached.
+            receiptUrl: uploaded?.secureUrl ?? "",
+            receiptPublicId: uploaded?.publicId ?? "",
           },
         });
         if (!data.bankAccountId) {
@@ -284,9 +284,11 @@ router.post(
       await safeDel(dashboardKey(userId));
       res.status(201).json({ disbursement: serialize(row) });
     } catch (err) {
-      await deleteReceipt(uploaded.publicId).catch((cleanupErr) => {
-        console.error("[disbursements] failed to roll back Cloudinary upload", cleanupErr);
-      });
+      if (uploaded) {
+        await deleteReceipt(uploaded.publicId).catch((cleanupErr) => {
+          console.error("[disbursements] failed to roll back Cloudinary upload", cleanupErr);
+        });
+      }
       throw err;
     }
   })

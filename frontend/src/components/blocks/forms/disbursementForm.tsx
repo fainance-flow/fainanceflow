@@ -93,10 +93,6 @@ const DisbursementForm = ({ onDone, payment }: Props) => {
   };
 
   const onSubmit = async (values: DisbursementFormValues): Promise<void> => {
-    if (!isEdit && !file) {
-      setFileError("Add the payment screenshot.");
-      return;
-    }
     const payload = {
       payeeName: values.payeeName,
       amount: values.amount,
@@ -109,7 +105,7 @@ const DisbursementForm = ({ onDone, payment }: Props) => {
       if (isEdit && payment) {
         await update.mutateAsync({ id: payment.id, payload, file });
         toast.success(`Payment updated · ${values.payeeName}`);
-      } else if (file) {
+      } else {
         await create.mutateAsync({ payload, file });
         toast.success(`Payment saved · ${values.payeeName}`);
       }
@@ -191,7 +187,7 @@ const DisbursementForm = ({ onDone, payment }: Props) => {
           htmlFor="payment-receipt"
           className="font-mono text-[10px] tracking-[0.16em] uppercase text-muted"
         >
-          Screenshot
+          Screenshot (optional)
         </label>
         <input
           id="payment-receipt"
@@ -201,7 +197,7 @@ const DisbursementForm = ({ onDone, payment }: Props) => {
           onChange={(e) => onFile(e.target.files?.[0] ?? null)}
         />
         <p className="text-xs text-muted">
-          {isEdit ? "Leave empty to keep the current screenshot. " : ""}
+          {payment?.receiptUrl ? "Leave empty to keep the current screenshot. " : ""}
           JPG, PNG, or WEBP, up to 5 MB.
         </p>
         {fileError && <p className="text-xs text-terra">{fileError}</p>}

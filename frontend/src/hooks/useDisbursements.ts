@@ -26,7 +26,7 @@ export const useDisbursements = (enabled: boolean) =>
 export const useCreateDisbursement = () => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ payload, file }: { payload: DisbursementPayload; file: File }) =>
+    mutationFn: ({ payload, file }: { payload: DisbursementPayload; file?: File | null }) =>
       createDisbursement(payload, file),
     onSuccess: () => invalidateFinance(qc),
   });

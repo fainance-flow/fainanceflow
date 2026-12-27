@@ -148,7 +148,7 @@ export type Goal = {
   contributions?: GoalContributionRecord[];
 };
 
-/** Admin-only outgoing payment with a receipt screenshot. */
+/** Admin-only outgoing payment. `receiptUrl` is empty when no screenshot was attached. */
 export type Disbursement = {
   id: string;
   payeeName: string;

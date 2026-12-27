@@ -43,6 +43,7 @@ export function uploadReceipt(buffer: Buffer): Promise<UploadApiResponse> {
 }
 
 export async function deleteReceipt(publicId: string): Promise<void> {
+  if (!publicId) return;
   ensureConfig();
   await cloudinary.uploader.destroy(publicId, { resource_type: "image", invalidate: true });
 }

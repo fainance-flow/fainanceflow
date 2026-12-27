@@ -37,7 +37,7 @@ export const fetchDisbursements = async (): Promise<DisbursementList> => {
 
 export const createDisbursement = async (
   payload: DisbursementPayload,
-  file: File
+  file?: File | null
 ): Promise<Disbursement> => {
   const { data } = await axios.post<{ disbursement: Disbursement }>(
     "/admin/disbursements",

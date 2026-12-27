@@ -71,7 +71,7 @@ const DisbursementsView = () => {
             Sent <em className="italic text-gold">payments</em>
           </>
         }
-        subtitle="Only an admin can record money sent out with a screenshot."
+        subtitle="Only an admin can record money sent out."
       >
         <FallBackState
           icon={Banknote}
@@ -91,7 +91,7 @@ const DisbursementsView = () => {
           Sent <em className="italic text-gold">payments</em>
         </>
       }
-      subtitle="Who you paid, which wallet it came from, and the screenshot."
+      subtitle="Who you paid, which wallet it came from, and an optional screenshot."
       actions={
         <Button variant="gold" onClick={() => setCreateOpen(true)}>
           <Plus className="h-4 w-4" />
@@ -175,7 +175,7 @@ const DisbursementsView = () => {
           title={rows.length === 0 ? "No payments yet" : "No payments match"}
           description={
             rows.length === 0
-              ? "Add the person, the amount, a note, and the transfer screenshot."
+              ? "Add the person, the amount, and a note. A transfer screenshot is optional."
               : "Try another name or project."
           }
           action={
@@ -235,14 +235,16 @@ const DisbursementsView = () => {
               <p className="text-sm text-muted mt-2 line-clamp-3">{row.description}</p>
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                 {row.project ? <Badge tone="gold">{row.project}</Badge> : <span />}
-                <button
-                  type="button"
-                  onClick={() => setPreview(row)}
-                  className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline cursor-pointer"
-                >
-                  <ImageIcon className="h-3.5 w-3.5" />
-                  View screenshot
-                </button>
+                {row.receiptUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setPreview(row)}
+                    className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline cursor-pointer"
+                  >
+                    <ImageIcon className="h-3.5 w-3.5" />
+                    View screenshot
+                  </button>
+                )}
               </div>
             </article>
           ))}
@@ -253,7 +255,7 @@ const DisbursementsView = () => {
         open={createOpen}
         onOpenChange={setCreateOpen}
         title="New payment"
-        description="Name, amount, note, and the transfer screenshot."
+        description="Name, amount, note, and an optional transfer screenshot."
         size="lg"
       >
         <DisbursementForm onDone={() => setCreateOpen(false)} />
@@ -301,7 +303,7 @@ const DisbursementsView = () => {
           if (!open) setConfirmDelete(null);
         }}
         title="Delete this payment?"
-        description="The record and its screenshot will be removed."
+        description="The record and any screenshot will be removed."
         size="sm"
       >
         <div className="flex justify-end gap-2">
